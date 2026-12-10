@@ -200,6 +200,54 @@ final class FieldAccessTest extends KernelTestBase {
   }
 
   /**
+   * Base definitions still enforce the concrete entity's configured policy.
+   */
+  public function testBaseFieldWithoutTargetBundle(): void {
+    $this->config('field_guard.settings')
+      ->set('protected.entity_test.entity_test.name', [
+        'view' => 'view guarded field',
+        'edit' => 'edit guarded field',
+      ])->save();
+    $definition = $this->container->get('entity_field.manager')->getBaseFieldDefinitions('entity_test')['name'];
+    $this->assertNull($definition->getTargetBundle());
+    $items = $this->entity->get('name');
+    $access = $this->container->get('field_guard.access');
+    $unprivileged = $this->createUser();
+    foreach (['view', 'edit'] as $operation) {
+      $this->assertTrue($access->entityFieldAccess($operation, $definition, $unprivileged, $items)->isForbidden());
+      $this->assertTrue($access->entityFieldAccess($operation, $definition, $unprivileged)->isForbidden());
+    }
+    $reader = $this->createUser(['view guarded field']);
+    $this->assertTrue($access->entityFieldAccess('view', $definition, $reader, $items)->isNeutral());
+    $this->assertTrue($access->entityFieldAccess('edit', $definition, $reader, $items)->isForbidden());
+    $this->assertTrue($access->entityFieldAccess('view', $definition, $reader)->isForbidden());
+    $this->config('field_guard.settings')->set('protected.entity_test.entity_test.name', [])->save();
+    $this->assertTrue($access->entityFieldAccess('view', $definition, $unprivileged, $items)->isNeutral());
+    $this->assertTrue($access->entityFieldAccess('view', $definition, $unprivileged)->isNeutral());
+  }
+
+  /**
+   * Resolving a base-field bundle preserves the view-only subject exemption.
+   */
+  public function testOwnSubjectBaseFieldPolicy(): void {
+    $owner = $this->createUser();
+    $other = $this->createUser();
+    $this->config('field_guard.settings')->set('protected.user.user.name', [
+      'view' => 'view guarded field',
+      'edit' => 'edit guarded field',
+      'view_exempt_own_subject' => TRUE,
+    ])->save();
+    $definition = $this->container->get('entity_field.manager')->getBaseFieldDefinitions('user')['name'];
+    $this->assertNull($definition->getTargetBundle());
+    $access = $this->container->get('field_guard.access');
+    $items = $owner->get('name');
+    $this->assertTrue($access->entityFieldAccess('view', $definition, $owner, $items)->isNeutral());
+    $this->assertTrue($access->entityFieldAccess('view', $definition, $other, $items)->isForbidden());
+    $this->assertTrue($access->entityFieldAccess('edit', $definition, $owner, $items)->isForbidden());
+    $this->assertTrue($access->entityFieldAccess('view', $definition, $owner)->isForbidden());
+  }
+
+  /**
    * The verdict varies by permission, so it must not be cached across users.
    */
   public function testResultIsCachedPerPermissions(): void {
