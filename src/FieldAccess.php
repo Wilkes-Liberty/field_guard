@@ -44,10 +44,31 @@ final class FieldAccess {
     AccountInterface $account,
     ?FieldItemListInterface $items = NULL,
   ): AccessResultInterface {
+    $entityType = $field_definition->getTargetEntityTypeId();
+    $fieldName = $field_definition->getName();
+    $bundle = $field_definition->getTargetBundle();
+    if ($bundle === NULL && $items !== NULL) {
+      $entity = $items->getEntity();
+      if ($entity->getEntityTypeId() !== $entityType || $items->getName() !== $fieldName) {
+        return AccessResult::forbidden('Field values do not match their definition.')
+          ->addCacheableDependency($this->map)->addCacheableDependency($entity);
+      }
+      // Base definitions can omit a bundle even for a concrete entity field.
+      $bundle = $entity->bundle();
+    }
+    if ($bundle === NULL && $items === NULL && in_array($operation, ['view', 'edit'], TRUE)) {
+      // A bundle-agnostic filter must not bypass a policy on any bundle.
+      foreach ($this->map->guardedFields($entityType) as $fields) {
+        if (($fields[$fieldName][$operation] ?? NULL) !== NULL) {
+          return AccessResult::forbidden('Guarded fields require an entity context.')
+            ->addCacheableDependency($this->map);
+        }
+      }
+    }
     $permission = $this->map->requiredPermission(
-      $field_definition->getTargetEntityTypeId(),
-      $field_definition->getTargetBundle(),
-      $field_definition->getName(),
+      $entityType,
+      $bundle,
+      $fieldName,
       $operation,
     );
 
@@ -57,7 +78,8 @@ final class FieldAccess {
     // cache tags: an untagged neutral can outlive the config change that
     // protects the field.
     if ($permission === NULL) {
-      return AccessResult::neutral()->addCacheableDependency($this->map);
+      return AccessResult::neutral()->addCacheableDependency($this->map)
+        ->addCacheableDependency($items === NULL ? $this->map : $items->getEntity());
     }
 
     if ($items === NULL) {
@@ -73,9 +95,9 @@ final class FieldAccess {
     // edit counterpart, and the definition-level deny above still applies.
     if ($operation === 'view'
       && $this->map->viewExemptsOwnSubject(
-        $field_definition->getTargetEntityTypeId(),
-        $field_definition->getTargetBundle(),
-        $field_definition->getName(),
+        $entityType,
+        $bundle,
+        $fieldName,
       )
     ) {
       $chain = $this->walker->chain($items->getEntity());
@@ -115,7 +137,8 @@ final class FieldAccess {
     // previous verdict cached.
     return $this->explicitPermissionVerdict($account, $permission)
       ->addCacheContexts(['user.roles', 'user.permissions'])
-      ->addCacheableDependency($this->map);
+      ->addCacheableDependency($this->map)
+      ->addCacheableDependency($items->getEntity());
   }
 
   /**
