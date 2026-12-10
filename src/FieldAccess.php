@@ -56,7 +56,7 @@ final class FieldAccess {
       // Base definitions can omit a bundle even for a concrete entity field.
       $bundle = $entity->bundle();
     }
-    if ($bundle === NULL && $items === NULL && in_array($operation, ['view', 'edit'], TRUE)) {
+    if ($items === NULL && $bundle === NULL && in_array($operation, ['view', 'edit'], TRUE)) {
       // A bundle-agnostic filter must not bypass a policy on any bundle.
       foreach ($this->map->guardedFields($entityType) as $fields) {
         if (($fields[$fieldName][$operation] ?? NULL) !== NULL) {
