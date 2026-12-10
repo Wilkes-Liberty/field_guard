@@ -6,6 +6,11 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.3.12] - 2026-12-10
+
+### Fixed
+- Resolve base-field policy context from the concrete field entity, retain its cache dependencies, and conservatively handle definition-only checks that lack a bundle.
+
 ## [1.3.11] - 2026-11-06
 
 ### Changed
