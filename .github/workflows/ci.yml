@@ -50,7 +50,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { drupal: '^11.4', php: '8.3' }
+          # The floor pins its minor (~11.4.0): ^11.4 resolves to the newest
+          # 11.x, so a leg built from it would only retest the ceiling.
+          - { drupal: '11.4', constraint: '~11.4.0', php: '8.3' }
+          - { drupal: '11', constraint: '^11', php: '8.4' }
     steps:
       - name: Check out module
         uses: actions/checkout@v4
@@ -66,12 +69,15 @@ jobs:
           coverage: none
 
       - name: Build a Drupal codebase
+        env:
+          DRUPAL_CONSTRAINT: ${{ matrix.constraint }}
+          EXPECTED_DRUPAL: ${{ matrix.drupal }}
         run: |
           . "${GITHUB_WORKSPACE}/field_guard_src/.github/scripts/retry.sh"
           scaffold() {
             rm -rf drupal
-            composer create-project drupal/recommended-project:${{ matrix.drupal }} drupal \
-              --no-interaction --stability dev --no-install
+            composer create-project "drupal/recommended-project:${DRUPAL_CONSTRAINT}" drupal \
+              --no-interaction --no-install
           }
           retry scaffold
           cd drupal
@@ -80,9 +86,16 @@ jobs:
           composer config --no-plugins allow-plugins true
           composer config repositories.field_guard path ../field_guard_src
           retry composer require \
-            drupal/core-dev:${{ matrix.drupal }} \
+            "drupal/core-dev:${DRUPAL_CONSTRAINT}" \
             'drupal/field_guard:*@dev' \
             --no-interaction --with-all-dependencies
+
+          core="$(php -r 'require "vendor/autoload.php"; echo \Composer\InstalledVersions::getPrettyVersion("drupal/core");')"
+          echo "Drupal core: ${core}"
+          case "${core}" in
+            "${EXPECTED_DRUPAL}".*) ;;
+            *) echo "::error::Leg claims Drupal ${EXPECTED_DRUPAL} but resolved ${core}."; exit 1 ;;
+          esac
 
       - name: Run the Field Guard suite
         env:
@@ -93,10 +106,9 @@ jobs:
             web/modules/contrib/field_guard
 
   # The optional field_guard_mcp submodule (#3624447). Tool API and MCP Sentinel
-  # support Drupal 10.6 and 11.3 and later, not Drupal 12, so they are installed
-  # here only. The job above holds the base module alone and keeps proving it
-  # needs neither. Each core branch the submodule declares gets a leg; a floor
-  # leg pins its minor, because ^11.3 resolves to the newest 11.x.
+  # do not declare Drupal 12, so they are installed here only. The job above
+  # holds the base module alone and keeps proving it needs neither. The floor
+  # leg pins its minor, because ^11.4 resolves to the newest 11.x.
   mcp:
     name: MCP tools (Drupal ${{ matrix.drupal }}, PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
@@ -104,8 +116,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { drupal: '10.6', constraint: '~10.6.0', php: '8.3' }
-          - { drupal: '11.3', constraint: '~11.3.0', php: '8.3' }
+          - { drupal: '11.4', constraint: '~11.4.0', php: '8.3' }
           - { drupal: '11', constraint: '^11.4', php: '8.3' }
     steps:
       - name: Check out module
@@ -156,10 +167,10 @@ jobs:
             *) echo "::error::Leg claims Drupal ${EXPECTED_DRUPAL} but resolved ${core}."; exit 1 ;;
           esac
 
-      # The 11.4 MCP leg leaves SYMFONY_DEPRECATIONS_HELPER unset so Drupal's
-      # phpunit.xml.dist applies. Older legs still disable: PHPUnit 9 / older
-      # core noise is not this cleanup's subject.
-      - name: Disable Symfony deprecations on older MCP legs
+      # The current-11 MCP leg leaves SYMFONY_DEPRECATIONS_HELPER unset so
+      # Drupal's phpunit.xml.dist applies. The 11.4 floor leg disables it:
+      # deprecation noise on an older minor is not this suite's subject.
+      - name: Disable Symfony deprecations on the floor MCP leg
         if: matrix.constraint != '^11.4'
         run: echo "SYMFONY_DEPRECATIONS_HELPER=disabled" >> "$GITHUB_ENV"
 
@@ -170,9 +181,8 @@ jobs:
         run: |
           set -euo pipefail
           cd drupal
-          # Absolute paths: the tests run in separate processes, and PHPUnit 9
-          # on the Drupal 10.6 leg hands a relative -c path to a child process
-          # that does not share this working directory.
+          # Absolute paths: the tests run in separate processes, and a child
+          # process does not share this working directory.
           php vendor/bin/phpunit -c "${PWD}/web/core/phpunit.xml.dist" \
             --log-junit "${PWD}/junit-mcp.xml" \
             "${PWD}/web/modules/contrib/field_guard/modules/field_guard_mcp/tests"
