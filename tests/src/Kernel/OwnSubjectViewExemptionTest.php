@@ -7,11 +7,12 @@ namespace Drupal\Tests\field_guard\Kernel;
 use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\field_guard\FieldAccess;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\user\Entity\User;
 use Drupal\user\UserInterface;
-use PHPUnit\Framework\Attributes\CoversFunction;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -24,7 +25,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  */
 #[Group('field_guard')]
 #[RunTestsInSeparateProcesses]
-#[CoversFunction('field_guard_entity_field_access')]
+#[CoversClass(FieldAccess::class)]
 final class OwnSubjectViewExemptionTest extends KernelTestBase {
 
   use UserCreationTrait;

@@ -9,9 +9,10 @@ use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\entity_test\Entity\EntityTest;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\field_guard\FieldAccess;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\user\Traits\UserCreationTrait;
-use PHPUnit\Framework\Attributes\CoversFunction;
+use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -24,7 +25,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  */
 #[Group('field_guard')]
 #[RunTestsInSeparateProcesses]
-#[CoversFunction('field_guard_entity_field_access')]
+#[CoversClass(FieldAccess::class)]
 final class NullItemsFailsClosedTest extends KernelTestBase {
 
   use UserCreationTrait;
