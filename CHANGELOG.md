@@ -6,6 +6,14 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-22
+
+### Changed
+- Implement `hook_entity_field_access()` as an OOP hook class. Access results
+  are unchanged.
+- Release packages no longer include tests, CI configuration, or coding-standards
+  and static-analysis configuration.
+
 ## [1.4.0] - 2026-12-22
 
 ### Changed
