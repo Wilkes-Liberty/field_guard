@@ -1,13 +1,5 @@
 name: CI
 
-# Test and lint CI for the GitHub mirror. The authoritative test matrix runs on
-# drupal.org GitLab CI (.gitlab-ci.yml); this keeps the GitHub mirror honest too.
-# Self-contained on purpose: it does not call the org reusable workflows, which
-# currently fail at load on every consumer PR.
-#
-# Drupal 12 is not released yet, so it cannot be built here; the ^12 half of the
-# support claim is exercised by the GitLab CI next-major opt-in once 12 ships.
-
 on:
   push:
     branches: ['1.x']
@@ -16,98 +8,12 @@ on:
 permissions:
   contents: read
 
+# Drupal.org runs the standard module suite. GitHub adds
+# MCP and Tool API integration across the supported Drupal minors.
 jobs:
-  phpcs:
-    name: Coding standards (Drupal + DrupalPractice)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out
-        uses: actions/checkout@v4
-
-      - name: Set up PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.3'
-          tools: composer:v2
-          coverage: none
-
-      - name: Install Coder
-        run: |
-          composer global config --no-plugins allow-plugins.dealerdirect/phpcodesniffer-composer-installer true
-          composer global require drupal/coder:^8.3.24 --no-interaction
-          echo "$(composer global config home)/vendor/bin" >> "$GITHUB_PATH"
-
-      - name: Show installed standards
-        run: phpcs -i
-
-      - name: Run PHPCS
-        run: phpcs -p .
-
-  phpunit:
-    name: PHPUnit (Drupal ${{ matrix.drupal }}, PHP ${{ matrix.php }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # The floor pins its minor (~11.4.0): ^11.4 resolves to the newest
-          # 11.x, so a leg built from it would only retest the ceiling.
-          - { drupal: '11.4', constraint: '~11.4.0', php: '8.3' }
-          - { drupal: '11', constraint: '^11', php: '8.4' }
-    steps:
-      - name: Check out module
-        uses: actions/checkout@v4
-        with:
-          path: field_guard_src
-
-      - name: Set up PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ matrix.php }}
-          extensions: gd, pdo_sqlite, sqlite3
-          tools: composer:v2
-          coverage: none
-
-      - name: Build a Drupal codebase
-        env:
-          DRUPAL_CONSTRAINT: ${{ matrix.constraint }}
-          EXPECTED_DRUPAL: ${{ matrix.drupal }}
-        run: |
-          . "${GITHUB_WORKSPACE}/field_guard_src/.github/scripts/retry.sh"
-          scaffold() {
-            rm -rf drupal
-            composer create-project "drupal/recommended-project:${DRUPAL_CONSTRAINT}" drupal \
-              --no-interaction --no-install
-          }
-          retry scaffold
-          cd drupal
-          composer config minimum-stability dev
-          composer config prefer-stable true
-          composer config --no-plugins allow-plugins true
-          composer config repositories.field_guard path ../field_guard_src
-          retry composer require \
-            "drupal/core-dev:${DRUPAL_CONSTRAINT}" \
-            'drupal/field_guard:*@dev' \
-            --no-interaction --with-all-dependencies
-
-          core="$(php -r 'require "vendor/autoload.php"; echo \Composer\InstalledVersions::getPrettyVersion("drupal/core");')"
-          echo "Drupal core: ${core}"
-          case "${core}" in
-            "${EXPECTED_DRUPAL}".*) ;;
-            *) echo "::error::Leg claims Drupal ${EXPECTED_DRUPAL} but resolved ${core}."; exit 1 ;;
-          esac
-
-      - name: Run the Field Guard suite
-        env:
-          SIMPLETEST_DB: 'sqlite://localhost/:memory:'
-        run: |
-          cd drupal
-          php vendor/bin/phpunit -c web/core/phpunit.xml.dist \
-            web/modules/contrib/field_guard
-
   # The optional field_guard_mcp submodule (#3624447). Tool API and MCP Sentinel
-  # do not declare Drupal 12, so they are installed here only. The job above
-  # holds the base module alone and keeps proving it needs neither. The floor
+  # do not declare Drupal 12, so they are installed here only. Drupal.org CI
+  # tests the base module without either dependency. The floor
   # leg pins its minor, because ^11.4 resolves to the newest 11.x.
   mcp:
     name: MCP tools (Drupal ${{ matrix.drupal }}, PHP ${{ matrix.php }})
