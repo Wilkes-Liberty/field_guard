@@ -46,3 +46,13 @@ where the non-obvious reasoning is the thing worth preserving.
 
 Follow [the changelog workflow](.github/CHANGELOG.md) for independent PR notes
 and lossless release compilation. Existing opt-in entry policy is unchanged.
+
+## Verification across hosts
+
+I use [Drupal.org CI](https://git.drupalcode.org/project/field_guard/-/pipelines)
+for the shared Drupal checks. GitHub adds MCP and Tool API integration across the supported Drupal minors.
+
+Compare the full commit IDs before using a result from another host.
+Record any pending or failed checks in the review. After an approved
+merge, mirror the reviewed branch without force and verify that revision
+on Drupal.org before packaging. Review skipped and allowed failures separately.

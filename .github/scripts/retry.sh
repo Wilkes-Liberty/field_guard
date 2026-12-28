@@ -1,5 +1,5 @@
 # Bounded retry for flaky Composer / packagist fetches. Sourced by
-# .github/workflows/ci.yml (phpunit and mcp jobs).
+# .github/workflows/ci.yml (MCP integration job).
 retry() {
   rc=0
   for n in 1 2 3; do
