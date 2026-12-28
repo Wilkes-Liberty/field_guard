@@ -21,5 +21,3 @@ parameters:
   ignoreErrors:
     - identifier: missingType.iterableValue
     - identifier: missingType.generics
-    # Previous-major phpstan runs on PHPUnit 9, which has no Attributes namespace.
-    - "#Attribute class PHPUnit.*Attributes.* does not exist#"

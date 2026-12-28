@@ -11,8 +11,6 @@ use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Unit tests for the fail-closed host-chain walk.
- *
- * @group field_guard
  */
 #[Group('field_guard')]
 final class HostChainWalkerTest extends UnitTestCase {
