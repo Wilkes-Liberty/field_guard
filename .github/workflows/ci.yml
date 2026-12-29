@@ -51,6 +51,11 @@ jobs:
           }
           retry scaffold
           cd drupal
+          # drupal/core-recommended pins masterminds/html5 to 2.12, which Composer
+          # blocks over security advisories. drupal/core accepts the fixed
+          # releases. Restore core-recommended once it does too.
+          composer remove --no-update --no-interaction drupal/core-recommended
+          composer require --no-update --no-interaction "drupal/core:${DRUPAL_CONSTRAINT}"
           composer config minimum-stability dev
           composer config prefer-stable true
           composer config --no-plugins allow-plugins true
@@ -109,5 +114,44 @@ jobs:
           echo "Ran ${ran} field_guard_mcp tests (floor ${MIN_MCP_TESTS})."
           if [ "${ran}" -lt "${MIN_MCP_TESTS}" ]; then
             echo "::error::Only ${ran} field_guard_mcp tests ran, below the floor of ${MIN_MCP_TESTS}."
+            exit 1
+          fi
+
+      # MCP Sentinel 3 refuses a governed call without a verified principal, so
+      # a pass on 2.x says nothing about it. One more test runs here than on
+      # 2.x: the refusal without a principal.
+      - name: Run the Field Guard MCP suite on MCP Sentinel 3
+        env:
+          SIMPLETEST_DB: 'sqlite://localhost/:memory:'
+          MIN_MCP_TESTS: '11'
+        run: |
+          set -euo pipefail
+          . "${GITHUB_WORKSPACE}/field_guard_src/.github/scripts/retry.sh"
+          cd drupal
+          retry composer require 'drupal/mcp_sentinel:^3.0' \
+            --no-interaction --with-all-dependencies
+          version="$(composer show --no-ansi --format=json drupal/mcp_sentinel | php -r 'echo json_decode(stream_get_contents(STDIN), TRUE)["versions"][0];')"
+          echo "MCP Sentinel: ${version}"
+          case "${version}" in
+            3.*) ;;
+            *) echo "::error::Expected MCP Sentinel 3, resolved ${version}."; exit 1 ;;
+          esac
+          php vendor/bin/phpunit -c "${PWD}/web/core/phpunit.xml.dist" \
+            --log-junit "${PWD}/junit-mcp-3.xml" \
+            "${PWD}/web/modules/contrib/field_guard/modules/field_guard_mcp/tests"
+
+          ran="$(php -r '
+            $xml = simplexml_load_file($argv[1]);
+            $ran = 0;
+            foreach ($xml->xpath("//testcase") as $case) {
+              if (!isset($case->skipped)) {
+                $ran++;
+              }
+            }
+            echo $ran;
+          ' junit-mcp-3.xml)"
+          echo "Ran ${ran} field_guard_mcp tests on MCP Sentinel 3 (floor ${MIN_MCP_TESTS})."
+          if [ "${ran}" -lt "${MIN_MCP_TESTS}" ]; then
+            echo "::error::Only ${ran} field_guard_mcp tests ran on MCP Sentinel 3, below the floor of ${MIN_MCP_TESTS}."
             exit 1
           fi

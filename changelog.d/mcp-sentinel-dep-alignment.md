@@ -1,6 +1,7 @@
 ---
 section: Changed
 ---
-Cap the Field Guard MCP submodule's MCP Sentinel dependency at
-`>=2.22.0, <3.0.0` so Drupal cannot enable it on untested Sentinel 3.x.
-The constraint matches Composer suggest and the GitHub CI pin (`^2.22`).
+The optional MCP submodule supports MCP Sentinel 2.22 or later and 3.x
+(`>=2.22.0, <4.0.0`), and CI tests both. The tools are unchanged. CI installs
+`drupal/core` in place of `drupal/core-recommended`, which pins a
+`masterminds/html5` version that Composer blocks over security advisories.

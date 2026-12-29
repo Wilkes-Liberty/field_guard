@@ -9,6 +9,7 @@ use Drupal\entity_test\Entity\EntityTest;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\field_guard_mcp\Traits\McpPrincipalTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\user\Entity\Role;
 use PHPUnit\Framework\Attributes\Group;
@@ -21,6 +22,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[RunTestsInSeparateProcesses]
 final class FieldGuardToolsKernelTest extends KernelTestBase {
 
+  use McpPrincipalTestTrait;
   use UserCreationTrait;
 
   /**
@@ -104,6 +106,7 @@ final class FieldGuardToolsKernelTest extends KernelTestBase {
     $this->createRole(['view guarded field'], 'evidence_viewer');
     $this->config('mcp_sentinel.settings')->set('governed_role_fallback', TRUE)->save();
     $this->setUpCurrentUser(['roles' => ['mcp_api', 'evidence_viewer']]);
+    $this->setUpMcpPrincipal();
   }
 
   /**
@@ -127,6 +130,26 @@ final class FieldGuardToolsKernelTest extends KernelTestBase {
       $denied->execute();
       self::assertFalse($denied->getResultStatus(), $id);
       self::assertEmpty($denied->getResult()->getContextValues(), $id);
+    }
+  }
+
+  /**
+   * MCP Sentinel 3 refuses every tool when the caller is not verified.
+   *
+   * The account, role and permissions are the ones the other tests succeed
+   * with. Only the principal is missing.
+   */
+  public function testUnverifiedPrincipalIsRefused(): void {
+    if (!$this->sentinelRequiresPrincipal()) {
+      $this->markTestSkipped('MCP Sentinel 2 does not require a principal.');
+    }
+    $this->dropMcpPrincipal();
+    foreach (self::TOOLS as $id) {
+      $tool = $this->tool($id, $this->inputsFor($id));
+      self::assertTrue($tool->access(), $id);
+      $tool->execute();
+      self::assertFalse($tool->getResultStatus(), $id);
+      self::assertEmpty($tool->getResult()->getContextValues(), $id);
     }
   }
 

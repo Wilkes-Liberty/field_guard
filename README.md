@@ -146,7 +146,7 @@ like an empty one.
 
 `field_guard_mcp` exposes two read-only [Tool API](https://www.drupal.org/project/tool)
 plugins that answer the question. It depends on Tool API and
-[MCP Sentinel](https://www.drupal.org/project/mcp_sentinel) (`>=2.22.0, <3.0.0`).
+[MCP Sentinel](https://www.drupal.org/project/mcp_sentinel) 2.22 or later, including 3.x.
 The base module depends on neither. The submodule declares Drupal `^11.4` only,
 because Tool API declares `^10.5 || ^11`. The base module keeps its own range.
 
@@ -177,6 +177,8 @@ Setup and limits:
   permission. The map names which permissions unlock which fields, so treat it as such.
 - MCP Sentinel's gates apply first: permission, source readiness, scope, IP policy and rate
   limit. A tool is listed only for an account that can run it.
+- MCP Sentinel 3 also refuses a call without a verified caller. The access token must name
+  an issuer, subject, client and tenant.
 - Results hold entity type, bundle, field and permission names. No tool loads an entity or
   returns a field value.
 - A refusal from this module is one fixed message. Tool API and MCP Sentinel have their own
