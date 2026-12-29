@@ -6,6 +6,19 @@ to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.4.2] - 2026-12-29
+
+### Changed
+- Removed duplicate checks from GitHub Actions. Drupal.org runs the shared Drupal checks.
+- Drop PHPUnit 9 `@group` and `@runTestsInSeparateProcesses` annotations from
+  kernel and unit tests, including Field Guard MCP. Discovery uses the PHPUnit
+  10+ attributes the tests already declare. Remove the PHPUnit 9 phpstan ignore
+  for the Attributes namespace. Test behavior is unchanged.
+- The optional MCP submodule supports MCP Sentinel 2.22 or later and 3.x
+  (`>=2.22.0, <4.0.0`), and CI tests both. The tools are unchanged. CI installs
+  `drupal/core` in place of `drupal/core-recommended`, which pins a
+  `masterminds/html5` version that Composer blocks over security advisories.
+
 ## [1.4.1] - 2026-12-22
 
 ### Changed
